@@ -357,9 +357,10 @@
       },
       "hints": [
         "Гласные русского алфавита: а, е, ё, и, о, у, ы, э, ю, я.",
-        "Перебери символы строки и проверь, входит ли символ в набор гласных."
+        "Перебери символы строки и проверь, входит ли символ в набор гласных.",
+        "str_split делит строку по байтам, а русская буква — это 2 байта. Раздели строку на символы: preg_split(\"//u\", $s, -1, PREG_SPLIT_NO_EMPTY)."
       ],
-      "solution": "<?php\n$s = \"программирование\";\n$vowels = \"аеёиоуыэюя\";\n$count = 0;\nforeach (str_split($s) as $ch) {\n    if (strpos($vowels, $ch) !== false) $count++;\n}\necho $count;"
+      "solution": "<?php\n$s = \"программирование\";\n$vowels = \"аеёиоуыэюя\";\n$count = 0;\n// str_split делит строку по байтам, а русская буква — это 2 байта.\n// preg_split с флагом u делит по символам.\nforeach (preg_split(\"//u\", $s, -1, PREG_SPLIT_NO_EMPTY) as $ch) {\n    if (strpos($vowels, $ch) !== false) $count++;\n}\necho $count;"
     },
     {
       "id": 17,
@@ -688,91 +689,6 @@
         "Выбери действие через switch / match или цепочку условий."
       ],
       "solution": "<?php\n$a = 3;\n$b = 4;\n$op = \"*\";\nswitch ($op) {\n    case \"+\": $result = $a + $b; break;\n    case \"-\": $result = $a - $b; break;\n    case \"*\": $result = $a * $b; break;\n    default: $result = $a / $b;\n}\necho $result;"
-    },
-    {
-      "title": "Привет, мир!",
-      "topic": "Основы",
-      "difficulty": "easy",
-      "xp": 10,
-      "description": "Выведи текст: Привет, мир!",
-      "initial_code": "echo \"Привет, мир!\";\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "echo \"Привет, мир!\";\n",
-      "id": 31
-    },
-    {
-      "title": "Сумма двух чисел",
-      "topic": "Основы",
-      "difficulty": "easy",
-      "xp": 10,
-      "description": "Даны числа 5 и 7. Выведи их сумму.",
-      "initial_code": "$a = 5;\n$b = 7;\necho $a + $b;\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "$a = 5;\n$b = 7;\necho $a + $b;\n",
-      "id": 32
-    },
-    {
-      "title": "Чётное или нечётное",
-      "topic": "Условия",
-      "difficulty": "easy",
-      "xp": 10,
-      "description": "Число n = 8. Выведи 'чётное' или 'нечётное'.",
-      "initial_code": "$n = 8;\nif ($n % 2 == 0) echo \"чётное\";\nelse echo \"нечётное\";\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "$n = 8;\nif ($n % 2 == 0) echo \"чётное\";\nelse echo \"нечётное\";\n",
-      "id": 33
-    },
-    {
-      "title": "Цикл от 1 до 5",
-      "topic": "Циклы",
-      "difficulty": "easy",
-      "xp": 10,
-      "description": "Выведи числа от 1 до 5, каждое на новой строке.",
-      "initial_code": "for ($i = 1; $i <= 5; $i++) { echo $i . \"\\n\"; }\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "for ($i = 1; $i <= 5; $i++) { echo $i . \"\\n\"; }\n",
-      "id": 34
-    },
-    {
-      "title": "Максимум из двух",
-      "topic": "Условия",
-      "difficulty": "medium",
-      "xp": 15,
-      "description": "Даны a = 10 и b = 25. Выведи большее.",
-      "initial_code": "$a = 10;\n$b = 25;\nif ($a > $b) echo $a;\nelse echo $b;\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "$a = 10;\n$b = 25;\nif ($a > $b) echo $a;\nelse echo $b;\n",
-      "id": 35
     }
   ]
 }

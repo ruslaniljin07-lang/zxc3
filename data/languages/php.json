@@ -447,7 +447,7 @@
       "examples": [
        {
         "title": "Решение задания «Гласные в строке»",
-        "code": "<?php\n$s = \"программирование\";\n$vowels = \"аеёиоуыэюя\";\n$count = 0;\nforeach (str_split($s) as $ch) {\n    if (strpos($vowels, $ch) !== false) $count++;\n}\necho $count;",
+        "code": "<?php\n$s = \"программирование\";\n$vowels = \"аеёиоуыэюя\";\n$count = 0;\n// str_split делит строку по байтам, а русская буква — это 2 байта.\n// preg_split с флагом u делит по символам.\nforeach (preg_split(\"//u\", $s, -1, PREG_SPLIT_NO_EMPTY) as $ch) {\n    if (strpos($vowels, $ch) !== false) $count++;\n}\necho $count;",
         "explanation": "Разбор эталонного решения: так задание засчитывается. Сравни со своим и найди, что упустил. Обрати внимание на: echo, программирование."
        }
       ],
@@ -470,9 +470,10 @@
         },
         "hints": [
          "Гласные русского алфавита: а, е, ё, и, о, у, ы, э, ю, я.",
-         "Перебери символы строки и проверь, входит ли символ в набор гласных."
+         "Перебери символы строки и проверь, входит ли символ в набор гласных.",
+         "str_split делит строку по байтам, а русская буква — это 2 байта. Раздели строку на символы: preg_split(\"//u\", $s, -1, PREG_SPLIT_NO_EMPTY)."
         ],
-        "solution": "<?php\n$s = \"программирование\";\n$vowels = \"аеёиоуыэюя\";\n$count = 0;\nforeach (str_split($s) as $ch) {\n    if (strpos($vowels, $ch) !== false) $count++;\n}\necho $count;"
+        "solution": "<?php\n$s = \"программирование\";\n$vowels = \"аеёиоуыэюя\";\n$count = 0;\n// str_split делит строку по байтам, а русская буква — это 2 байта.\n// preg_split с флагом u делит по символам.\nforeach (preg_split(\"//u\", $s, -1, PREG_SPLIT_NO_EMPTY) as $ch) {\n    if (strpos($vowels, $ch) !== false) $count++;\n}\necho $count;"
        }
       ],
       "test": [],

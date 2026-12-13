@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8
+# нужен только для start_public.py (публичный туннель ngrok)
+pyngrok>=7

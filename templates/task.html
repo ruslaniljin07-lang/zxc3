@@ -75,6 +75,11 @@
             <div id="outputBox" class="term mt-4" style="display: none;">
                 <span class="term-title">// РЕЗУЛЬТАТ</span>
             </div>
+            {% if ai_enabled %}
+            <div id="aiHelp" class="ai-help" hidden
+                 data-url="{{ url_for('ai_explain') }}" data-lang="{{ lang_code }}"
+                 data-kind="task" data-item="{{ task.id }}" data-task-num="{{ 1 }}"></div>
+            {% endif %}
         </div>
 
         <div class="lesson-nav">
@@ -154,6 +159,9 @@
             output.innerHTML = html;
 
             // прогресс подсказок: с 3-й ошибки — лампочка, с 4-й — решение
+            if (window.CodigoAI) {
+                if (data.success) { CodigoAI.hide(); } else { CodigoAI.offer(); }
+            }
             if (data.success) {
                 document.getElementById('hintBox').style.display = 'none';
                 document.getElementById('solutionBox').style.display = 'none';

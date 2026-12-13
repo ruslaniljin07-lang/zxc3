@@ -2,7 +2,7 @@ import os
 import json
 from datetime import datetime, date
 from flask import (Flask, render_template, request, redirect, url_for,
-                   flash, jsonify)
+                   flash, jsonify, session)
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
@@ -13,7 +13,7 @@ from utils.code_checker import (check_code, run_sandbox_code,
                                 SANDBOX_TYPES)
 from utils.gamification import (get_status_emoji, get_status_name,
                                 get_status_color, check_streak_rewards,
-                                level_progress)
+                                level_progress, touch_daily_streak)
 from utils.level_engine import determine_level
 from utils.security import (init_security, rate_limit, log_event,
                             is_rate_limited, rate_limiter, clean_code,
@@ -29,7 +29,8 @@ from utils.language_manager import (load_language, get_all_languages,
                                     load_tasks, get_task, get_task_progress,
                                     get_sandbox_langs, get_sandbox_example)
 
-from models import (db, User, TestResult, LessonProgress, StreakReward,
+from utils import ai_tutor
+from models import (db, User, TestResult, LessonProgress, StreakReward, AiHintLog,
                     Achievement, UserAchievement, LeaderboardEntry,
                     LanguageProgress, TaskProgress)
 
@@ -52,6 +53,22 @@ def load_user(user_id):
     return db.session.get(User, int(user_id))
 
 
+@app.before_request
+def update_daily_streak():
+    """Серия «дней подряд»: раз в день отмечаем, что пользователь заходил."""
+    if request.endpoint in (None, 'static'):
+        return
+    if not current_user.is_authenticated:
+        return
+    try:
+        if touch_daily_streak(current_user):
+            db.session.commit()
+            grant_achievements(current_user,
+                               language=current_user.current_language or 'python')
+    except Exception:
+        db.session.rollback()
+
+
 @app.context_processor
 def inject_nav():
     """Передаёт во все шаблоны список языков и текущий выбранный язык,
@@ -66,6 +83,7 @@ def inject_nav():
         'nav_lang': active,
         'nav_lang_info': get_language_info(active),
         'nav_current_language': active,
+        'ai_enabled': bool(app.config.get('AI_ENABLED')),
     }
 
 
@@ -336,15 +354,70 @@ def language_course(lang_code):
     )
 
 
-def _grade_entrance(lang_code, form):
-    """Проверяет ответы входного теста для языка, возвращает (score, total)."""
-    questions = get_entrance_test(lang_code)
+ENTRANCE_XP_PER_ANSWER = 20
+MODULE_XP_PER_ANSWER = 15
+
+
+def _grade_answers(questions, form):
+    """Проверяет ответы теста.
+
+    Возвращает (score, answers): answers[i] — номер выбранного варианта
+    для i-го вопроса или None, если ответа нет (или он не из списка).
+    """
     score = 0
+    answers = []
     for i, quest in enumerate(questions, 1):
-        user_answer = form.get(f'q{i}', '').strip()
-        if user_answer == str(quest.get('correct', -1)):
+        try:
+            choice = int((form.get(f'q{i}') or '').strip())
+        except ValueError:
+            choice = None
+        if choice is not None and not 0 <= choice < len(quest.get('options') or []):
+            choice = None
+        answers.append(choice)
+        if choice is not None and choice == quest.get('correct'):
             score += 1
-    return score, len(questions)
+    return score, answers
+
+
+def _best_test_score(user, kind, lang_code, module_id=0):
+    """Лучший прошлый результат пользователя в этом тесте (0 — не сдавал)."""
+    best = db.session.query(db.func.max(TestResult.score)).filter_by(
+        user_id=user.id, language=lang_code, kind=kind,
+        module_id=module_id).scalar()
+    return best or 0
+
+
+def _level_name(percent):
+    if percent < 50:
+        return 'Beginner'
+    if percent < 70:
+        return 'Elementary'
+    if percent < 90:
+        return 'Intermediate'
+    return 'Advanced'
+
+
+def _review_items(questions, answers):
+    """Разбор теста: по каждому вопросу — что выбрано и что правильно."""
+    items = []
+    for num, (quest, choice) in enumerate(zip(questions, answers), 1):
+        correct = quest.get('correct')
+        if choice is None:
+            status = 'skipped'
+        elif choice == correct:
+            status = 'right'
+        else:
+            status = 'wrong'
+        items.append({
+            'num': num,
+            'question': quest.get('question', ''),
+            'options': quest.get('options') or [],
+            'correct': correct,
+            'choice': choice,
+            'status': status,
+            'explain': quest.get('explain') or quest.get('explanation') or '',
+        })
+    return items
 
 
 @app.route('/test', methods=['GET', 'POST'])
@@ -359,27 +432,62 @@ def test(lang_code=None):
         return redirect(url_for('dashboard'))
 
     if request.method == 'POST':
-        score, total = _grade_entrance(lang_code, request.form)
-        percent = round(score / total * 100) if total else 0
+        score, answers = _grade_answers(questions, request.form)
+        total = len(questions)
         level = determine_level(score)
-        result = TestResult(user_id=current_user.id, score=score,
-                            language=lang_code, level=level)
+        # XP только за улучшение лучшего результата: в разборе видны
+        # правильные ответы, и пересдача не должна накручивать XP
+        best_before = _best_test_score(current_user, 'entrance', lang_code)
+        xp_gained = max(0, score - best_before) * ENTRANCE_XP_PER_ANSWER
+        result = TestResult(user_id=current_user.id, score=score, total=total,
+                            language=lang_code, level=level,
+                            kind='entrance', module_id=0)
         db.session.add(result)
         current_user.level = max(current_user.level, level)
-        current_user.xp += score * 20
-        current_user.streak_count += 1
-        check_streak_rewards(current_user)
+        current_user.xp += xp_gained
         recalc_level(current_user)
         db.session.commit()
         grant_achievements(current_user, language=lang_code)
-        flash(f'Тест пройден! Счёт: {score}/{total} ({percent}%). '
-              f'Рекомендуемый уровень: {"Beginner" if percent < 50 else "Elementary" if percent < 70 else "Intermediate" if percent < 90 else "Advanced"}',
-              'success')
-        return redirect(url_for('language_course', lang_code=lang_code))
+
+        # Разбор — отдельной страницей (POST -> redirect -> GET), чтобы
+        # обновление страницы не отправляло тест повторно
+        reviews = dict(session.get('test_review') or {})
+        reviews[lang_code] = {'answers': answers, 'xp': xp_gained,
+                              'best_before': best_before}
+        session['test_review'] = reviews
+        return redirect(url_for('test_result', lang_code=lang_code))
 
     lang_info = get_language_info(lang_code)
     return render_template('test.html', questions=questions,
                            lang_code=lang_code, lang_info=lang_info)
+
+
+@app.route('/test/<lang_code>/result')
+@login_required
+def test_result(lang_code):
+    """Разбор входного теста: где ошибки и какие ответы правильные."""
+    questions = get_entrance_test(lang_code)
+    review = (session.get('test_review') or {}).get(lang_code) or {}
+    answers = review.get('answers')
+    if not questions or not isinstance(answers, list) or \
+            len(answers) != len(questions):
+        flash('Сначала пройди входной тест — потом здесь появится разбор.',
+              'info')
+        return redirect(url_for('test', lang_code=lang_code))
+
+    items = _review_items(questions, answers)
+    total = len(items)
+    score = sum(1 for item in items if item['status'] == 'right')
+    percent = round(score / total * 100) if total else 0
+    return render_template(
+        'test_result.html',
+        items=items,
+        mistakes=[item for item in items if item['status'] != 'right'],
+        score=score, total=total, percent=percent,
+        level_name=_level_name(percent),
+        xp_gained=review.get('xp', 0),
+        best_before=review.get('best_before', 0),
+        lang_code=lang_code, lang_info=get_language_info(lang_code))
 
 
 @app.route('/lessons')
@@ -852,6 +960,8 @@ def profile():
                            earned_ids=earned_ids,
                            progress_records=progress_records,
                            test_results=test_results,
+                           lang_names={code: info['name']
+                                       for code, info in LANGUAGES.items()},
                            user=current_user,
                            status_emoji=status_emoji,
                            status_name=status_name)
@@ -913,22 +1023,22 @@ def module_test(lang_code, module_id):
         return redirect(url_for('language_course', lang_code=lang_code))
 
     if request.method == 'POST':
-        score = 0
-        for i, quest in enumerate(questions, 1):
-            user_answer = request.form.get(f'q{i}', '').strip()
-            if user_answer == str(quest.get('correct', -1)):
-                score += 1
+        score, _answers = _grade_answers(questions, request.form)
         total = len(questions)
         percent = round(score / total * 100) if total else 0
         passed = percent >= 60
 
-        result = TestResult(user_id=current_user.id, score=score,
-                            language=lang_code,
+        # XP только за улучшение лучшего результата по этому модулю,
+        # иначе пересдачами можно бесконечно накручивать XP
+        best_before = _best_test_score(current_user, 'module', lang_code,
+                                       module_id)
+        result = TestResult(user_id=current_user.id, score=score, total=total,
+                            language=lang_code, kind='module',
+                            module_id=module_id,
                             level=3 if percent >= 80 else
                             2 if percent >= 60 else 1)
         db.session.add(result)
-        current_user.xp += score * 15
-        check_streak_rewards(current_user)
+        current_user.xp += max(0, score - best_before) * MODULE_XP_PER_ANSWER
         recalc_level(current_user)
         db.session.commit()
         grant_achievements(current_user, language=lang_code)
@@ -948,6 +1058,100 @@ def module_test(lang_code, module_id):
                            module=module, questions=questions,
                            test_title=test.get('title', 'Тест модуля'),
                            lang_code=lang_code, lang_info=lang_info)
+
+
+# --- ИИ-наставник -------------------------------------------------------------
+def _ai_task(lang_code, kind, item_id, task_num):
+    """Задача, по которой просят объяснение (из урока или из банка)."""
+    if kind == 'task':
+        return get_task(lang_code, item_id)
+    if kind == 'lesson':
+        lesson_data, _module = get_lesson(lang_code, item_id)
+        tasks = (lesson_data or {}).get('tasks') or []
+        if 1 <= task_num <= len(tasks):
+            return tasks[task_num - 1]
+    return None
+
+
+def _ai_used_today(user):
+    """Сколько платных обращений к модели ученик сделал сегодня."""
+    start = datetime.combine(date.today(), datetime.min.time())
+    return AiHintLog.query.filter(
+        AiHintLog.user_id == user.id,
+        AiHintLog.created_at >= start,
+        AiHintLog.status.in_(('ok', 'leak_blocked', 'refusal')),
+    ).count()
+
+
+@app.route('/ai/explain', methods=['POST'])
+@login_required
+@rate_limit('ai_hint')
+def ai_explain():
+    """Объяснение ошибки в решении ученика (без готового ответа)."""
+    payload = request.get_json(silent=True) or {}
+    lang_code = str(payload.get('lang') or '')
+    kind = str(payload.get('kind') or '')
+    try:
+        item_id = int(payload.get('item_id'))
+        task_num = int(payload.get('task_num') or 1)
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': 'Неверный запрос.'}), 400
+    raw_code = payload.get('code') or ''
+    if not isinstance(raw_code, str) or lang_code not in LANGUAGES or \
+            kind not in ('task', 'lesson'):
+        return jsonify({'success': False, 'error': 'Неверный запрос.'}), 400
+    if len(raw_code) > MAX_CODE_LENGTH:
+        return jsonify({'success': False,
+                        'error': 'Слишком большой код для объяснения.'}), 400
+
+    task = _ai_task(lang_code, kind, item_id, task_num)
+    if not task or not task.get('check'):
+        return jsonify({'success': False, 'error': 'Задача не найдена.'}), 404
+
+    if not app.config.get('AI_ENABLED'):
+        return jsonify({'success': False, 'disabled': True,
+                        'error': 'ИИ-помощник на этом сервере не настроен.'})
+
+    code = clean_code(raw_code)
+    # Проверяем код сами: выводу из браузера доверять нельзя
+    check = check_code(code, task['check'])
+    if check.get('success'):
+        return jsonify({'success': True, 'solved': True,
+                        'explanation': 'Это решение уже проходит проверку — '
+                                       'нажми «Проверить», чтобы его засчитать.'})
+
+    limit = app.config.get('AI_DAILY_LIMIT', 20)
+    if _ai_used_today(current_user) >= limit:
+        return jsonify({'success': False, 'limit': True,
+                        'error': f'На сегодня ИИ-подсказки закончились '
+                                 f'({limit} в день). Возвращайся завтра!'}), 429
+
+    result = ai_tutor.explain_mistake(
+        lang_code, task, code, check,
+        model=app.config.get('AI_MODEL', ai_tutor.DEFAULT_MODEL),
+        effort=app.config.get('AI_EFFORT', 'medium'))
+
+    db.session.add(AiHintLog(
+        user_id=current_user.id, language=lang_code, kind=kind,
+        item_id=item_id, task_num=task_num,
+        status='cached' if result.cached else result.status,
+        model=result.model, input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens, latency_ms=result.latency_ms,
+        request_id=result.request_id))
+    db.session.commit()
+    log_event('ai_explain', status=result.status, lang=lang_code,
+              kind=kind, item=item_id)
+
+    if result.status == 'leak_blocked':
+        hints = task.get('hints') or []
+        fallback = hints[0] if hints else 'Перечитай условие и сравни свой вывод с ожидаемым.'
+        return jsonify({'success': True, 'guarded': True,
+                        'explanation': 'ИИ-ответ скрыт: он почти выдавал готовое '
+                                       'решение. Вот подсказка попроще:\n\n' + fallback})
+    if not result.ok:
+        return jsonify({'success': False, 'error': result.text})
+    return jsonify({'success': True, 'explanation': result.text,
+                    'cached': result.cached})
 
 
 def update_leaderboard(language='python'):
@@ -970,12 +1174,19 @@ def ensure_schema():
     """Добавляет недостающие колонки, если база создана старой версией."""
     from sqlalchemy import text
     expected = {
-        'users': {'current_language': "VARCHAR(20) DEFAULT 'python'"},
+        'users': {'current_language': "VARCHAR(20) DEFAULT 'python'",
+                  'last_active': 'DATE'},
         'leaderboard': {'language': "VARCHAR(20) DEFAULT 'python'"},
-        'test_results': {'language': "VARCHAR(20) DEFAULT 'python'"},
+        'test_results': {'language': "VARCHAR(20) DEFAULT 'python'",
+                         'kind': "VARCHAR(20) DEFAULT ''",
+                         'module_id': 'INTEGER DEFAULT 0',
+                         'total': 'INTEGER DEFAULT 0'},
+        # Раньше для best_code стояли три кавычки подряд: Python склеивал их
+        # в «TEXT DEFAULT » без значения, SQLite отвергал ALTER TABLE,
+        # и у старых баз колонка так и не появлялась.
         'lesson_progress': {'language': "VARCHAR(20) DEFAULT 'python'",
                             'module_id': 'INTEGER DEFAULT 0',
-                            'best_code': 'TEXT DEFAULT '''},
+                            'best_code': "TEXT DEFAULT ''"},
         'achievements': {'language': "VARCHAR(20) DEFAULT 'all'"},
     }
     for table, columns in expected.items():

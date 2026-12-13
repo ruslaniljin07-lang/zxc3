@@ -357,9 +357,10 @@
       },
       "hints": [
         "Гласные русского алфавита: а, е, ё, и, о, у, ы, э, ю, я.",
-        "Перебери символы строки и проверь, входит ли символ в набор гласных."
+        "Перебери символы строки и проверь, входит ли символ в набор гласных.",
+        "Русская буква в UTF-8 занимает 2 байта, поэтому в обычном string перебор и разворот идут по байтам. Возьми u32string и строку вида U\"...\" — в ней каждый элемент — целый символ."
       ],
-      "solution": "#include <string>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    string s = \"программирование\";\n    string vowels = \"аеёиоуыэюя\";\n    int count = 0;\n    for (char ch : s) {\n        if (vowels.find(ch) != string::npos) count++;\n    }\n    cout << count << endl;\n    return 0;\n}"
+      "solution": "#include <string>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // Русская буква в UTF-8 занимает 2 байта, и в обычном string она\n    // «распадается» на два char. В u32string каждый элемент — целый символ.\n    u32string s = U\"программирование\";\n    u32string vowels = U\"аеёиоуыэюя\";\n    int count = 0;\n    for (char32_t ch : s) {\n        if (vowels.find(ch) != u32string::npos) count++;\n    }\n    cout << count << endl;\n    return 0;\n}"
     },
     {
       "id": 17,
@@ -639,9 +640,10 @@
       },
       "hints": [
         "Сравни строку с её перевёрнутой версией.",
-        "«шалаш» читается одинаково слева направо и справа налево — значит, это палиндром."
+        "«шалаш» читается одинаково слева направо и справа налево — значит, это палиндром.",
+        "Русская буква в UTF-8 занимает 2 байта, поэтому в обычном string перебор и разворот идут по байтам. Возьми u32string и строку вида U\"...\" — в ней каждый элемент — целый символ."
       ],
-      "solution": "#include <string>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    string s = \"шалаш\";\n    string r = s;\n    reverse(r.begin(), r.end());\n    cout << (s == r ? \"палиндром\" : \"не палиндром\") << endl;\n    return 0;\n}"
+      "solution": "#include <string>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // u32string хранит символы целиком: разворот не ломает русские буквы\n    // (обычный string развернул бы байты, и получилась бы каша)\n    u32string s = U\"шалаш\";\n    u32string r = s;\n    reverse(r.begin(), r.end());\n    cout << (s == r ? \"палиндром\" : \"не палиндром\") << endl;\n    return 0;\n}"
     },
     {
       "id": 29,
@@ -688,91 +690,6 @@
         "Выбери действие через switch / match или цепочку условий."
       ],
       "solution": "#include <iostream>\nusing namespace std;\n\nint main() {\n    int a = 3, b = 4;\n    char op = '*';\n    int result = 0;\n    switch (op) {\n        case '+': result = a + b; break;\n        case '-': result = a - b; break;\n        case '*': result = a * b; break;\n        default: result = a / b;\n    }\n    cout << result << endl;\n    return 0;\n}"
-    },
-    {
-      "title": "Привет, мир!",
-      "topic": "Основы",
-      "difficulty": "easy",
-      "xp": 10,
-      "description": "Выведи текст: Привет, мир!",
-      "initial_code": "cout << \"Привет, мир!\" << endl;\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "cout << \"Привет, мир!\" << endl;\n",
-      "id": 31
-    },
-    {
-      "title": "Сумма двух чисел",
-      "topic": "Основы",
-      "difficulty": "easy",
-      "xp": 10,
-      "description": "Даны числа 5 и 7. Выведи их сумму.",
-      "initial_code": "int a = 5, b = 7;\ncout << (a + b) << endl;\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "int a = 5, b = 7;\ncout << (a + b) << endl;\n",
-      "id": 32
-    },
-    {
-      "title": "Чётное или нечётное",
-      "topic": "Условия",
-      "difficulty": "easy",
-      "xp": 10,
-      "description": "Число n = 8. Выведи 'чётное' или 'нечётное'.",
-      "initial_code": "int n = 8;\nif (n % 2 == 0) cout << \"чётное\" << endl;\nelse cout << \"нечётное\" << endl;\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "int n = 8;\nif (n % 2 == 0) cout << \"чётное\" << endl;\nelse cout << \"нечётное\" << endl;\n",
-      "id": 33
-    },
-    {
-      "title": "Цикл от 1 до 5",
-      "topic": "Циклы",
-      "difficulty": "easy",
-      "xp": 10,
-      "description": "Выведи числа от 1 до 5, каждое на новой строке.",
-      "initial_code": "for (int i = 1; i <= 5; i++) cout << i << endl;\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "for (int i = 1; i <= 5; i++) cout << i << endl;\n",
-      "id": 34
-    },
-    {
-      "title": "Максимум из двух",
-      "topic": "Условия",
-      "difficulty": "medium",
-      "xp": 15,
-      "description": "Даны a = 10 и b = 25. Выведи большее.",
-      "initial_code": "int a = 10, b = 25;\ncout << (a > b ? a : b) << endl;\n",
-      "check": {
-        "type": "stdout",
-        "expected": ""
-      },
-      "hints": [
-        "Реши задачу самостоятельно."
-      ],
-      "solution": "int a = 10, b = 25;\ncout << (a > b ? a : b) << endl;\n",
-      "id": 35
     }
   ]
 }

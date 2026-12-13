@@ -1,5 +1,5 @@
 from models import db, StreakReward
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 STATUS_THRESHOLDS = [7, 14, 30, 60, 100, 180, 365]
 
@@ -64,33 +64,61 @@ def level_progress(xp):
     return left, need
 
 
+# Бонус XP за достигнутый порог серии
+STREAK_BONUS = {'common': 50, 'rare': 150, 'epic': 300, 'legendary': 500}
+
+
+def _reward_status(days):
+    if days >= 365:
+        return 'legendary'
+    if days >= 100:
+        return 'epic'
+    if days >= 30:
+        return 'rare'
+    return 'common'
+
+
 def check_streak_rewards(user):
-    if user.streak_count >= 365:
-        status = 'legendary'
-    elif user.streak_count >= 100:
-        status = 'epic'
-    elif user.streak_count >= 30:
-        status = 'rare'
-    else:
-        status = 'common'
+    """Выдаёт награду за каждый достигнутый порог серии — один раз.
 
-    xp_bonus = {'common': 50, 'rare': 150, 'epic': 300, 'legendary': 500}.get(status, 0)
-    if xp_bonus > 0:
-        user.xp += xp_bonus
-
+    Раньше бонус начислялся при каждом вызове (каждое решение задачи,
+    каждая сдача теста, даже повторная), и XP можно было накручивать.
+    Возвращает, сколько XP начислено.
+    """
+    gained = 0
+    streak = user.streak_count or 0
     for threshold in STATUS_THRESHOLDS:
-        if user.streak_count >= threshold:
-            existing = StreakReward.query.filter_by(
-                user_id=user.id, days=threshold
-            ).first()
-            if not existing:
-                reward = StreakReward(
-                    user_id=user.id,
-                    days=threshold,
-                    reward_type=status,
-                    reward_value=xp_bonus
-                )
-                db.session.add(reward)
+        if streak < threshold:
+            break
+        if StreakReward.query.filter_by(user_id=user.id,
+                                        days=threshold).first():
+            continue
+        status = _reward_status(threshold)
+        bonus = STREAK_BONUS[status]
+        db.session.add(StreakReward(user_id=user.id, days=threshold,
+                                    reward_type=status, reward_value=bonus))
+        user.xp = (user.xp or 0) + bonus
+        gained += bonus
+    return gained
+
+
+def touch_daily_streak(user, today=None):
+    """Обновляет серию «дней подряд» при активности пользователя.
+
+    Заход вчера и сегодня — серия +1, пропуск дня — серия снова 1.
+    Возвращает True, если данные пользователя изменились.
+    """
+    today = today or date.today()
+    last = user.last_active
+    if last is not None and last >= today:
+        return False
+    if last is not None and last == today - timedelta(days=1):
+        user.streak_count = (user.streak_count or 0) + 1
+    else:
+        user.streak_count = 1
+    user.last_active = today
+    check_streak_rewards(user)
+    return True
 
 
 def get_unlocked_achievements():

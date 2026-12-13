@@ -529,7 +529,7 @@
       "examples": [
        {
         "title": "Решение задания «Гласные в строке»",
-        "code": "#include <string>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    string s = \"программирование\";\n    string vowels = \"аеёиоуыэюя\";\n    int count = 0;\n    for (char ch : s) {\n        if (vowels.find(ch) != string::npos) count++;\n    }\n    cout << count << endl;\n    return 0;\n}",
+        "code": "#include <string>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // Русская буква в UTF-8 занимает 2 байта, и в обычном string она\n    // «распадается» на два char. В u32string каждый элемент — целый символ.\n    u32string s = U\"программирование\";\n    u32string vowels = U\"аеёиоуыэюя\";\n    int count = 0;\n    for (char32_t ch : s) {\n        if (vowels.find(ch) != u32string::npos) count++;\n    }\n    cout << count << endl;\n    return 0;\n}",
         "explanation": "Разбор эталонного решения: так задание засчитывается. Сравни со своим и найди, что упустил. Обрати внимание на: cout, программирование."
        }
       ],
@@ -552,9 +552,10 @@
         },
         "hints": [
          "Гласные русского алфавита: а, е, ё, и, о, у, ы, э, ю, я.",
-         "Перебери символы строки и проверь, входит ли символ в набор гласных."
+         "Перебери символы строки и проверь, входит ли символ в набор гласных.",
+         "Русская буква в UTF-8 занимает 2 байта, поэтому в обычном string перебор и разворот идут по байтам. Возьми u32string и строку вида U\"...\" — в ней каждый элемент — целый символ."
         ],
-        "solution": "#include <string>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    string s = \"программирование\";\n    string vowels = \"аеёиоуыэюя\";\n    int count = 0;\n    for (char ch : s) {\n        if (vowels.find(ch) != string::npos) count++;\n    }\n    cout << count << endl;\n    return 0;\n}"
+        "solution": "#include <string>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // Русская буква в UTF-8 занимает 2 байта, и в обычном string она\n    // «распадается» на два char. В u32string каждый элемент — целый символ.\n    u32string s = U\"программирование\";\n    u32string vowels = U\"аеёиоуыэюя\";\n    int count = 0;\n    for (char32_t ch : s) {\n        if (vowels.find(ch) != u32string::npos) count++;\n    }\n    cout << count << endl;\n    return 0;\n}"
        }
       ],
       "test": [],
@@ -576,7 +577,7 @@
       "examples": [
        {
         "title": "Решение задания «Палиндром»",
-        "code": "#include <string>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    string s = \"шалаш\";\n    string r = s;\n    reverse(r.begin(), r.end());\n    cout << (s == r ? \"палиндром\" : \"не палиндром\") << endl;\n    return 0;\n}",
+        "code": "#include <string>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // u32string хранит символы целиком: разворот не ломает русские буквы\n    // (обычный string развернул бы байты, и получилась бы каша)\n    u32string s = U\"шалаш\";\n    u32string r = s;\n    reverse(r.begin(), r.end());\n    cout << (s == r ? \"палиндром\" : \"не палиндром\") << endl;\n    return 0;\n}",
         "explanation": "Разбор эталонного решения: так задание засчитывается. Сравни со своим и найди, что упустил. Обрати внимание на: cout, шалаш."
        }
       ],
@@ -599,9 +600,10 @@
         },
         "hints": [
          "Сравни строку с её перевёрнутой версией.",
-         "«шалаш» читается одинаково слева направо и справа налево — значит, это палиндром."
+         "«шалаш» читается одинаково слева направо и справа налево — значит, это палиндром.",
+         "Русская буква в UTF-8 занимает 2 байта, поэтому в обычном string перебор и разворот идут по байтам. Возьми u32string и строку вида U\"...\" — в ней каждый элемент — целый символ."
         ],
-        "solution": "#include <string>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    string s = \"шалаш\";\n    string r = s;\n    reverse(r.begin(), r.end());\n    cout << (s == r ? \"палиндром\" : \"не палиндром\") << endl;\n    return 0;\n}"
+        "solution": "#include <string>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // u32string хранит символы целиком: разворот не ломает русские буквы\n    // (обычный string развернул бы байты, и получилась бы каша)\n    u32string s = U\"шалаш\";\n    u32string r = s;\n    reverse(r.begin(), r.end());\n    cout << (s == r ? \"палиндром\" : \"не палиндром\") << endl;\n    return 0;\n}"
        }
       ],
       "test": [],

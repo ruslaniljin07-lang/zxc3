@@ -66,7 +66,7 @@
                             </div>
                             <div class="code-with-copy" style="position:relative;">
     <pre class="code-block mb-2"><code class="language-{{ lang_code }}">{{ ex.code }}</code></pre>
-    <button class="btn-copy" onclick="copyCode(this)" title="Скопировать код">Копировать</button>
+    <button type="button" class="btn-copy" title="Скопировать код">Копировать</button>
 </div>
                             {% if ex.explanation or ex.explain %}
                             <small class="text-muted d-block mt-1">{{ ex.explanation or ex.explain }}</small>
@@ -178,6 +178,11 @@
                 <div id="outputBox" class="term mt-4" style="display: none;">
                     <span class="term-title">// РЕЗУЛЬТАТ</span>
                 </div>
+            {% if ai_enabled %}
+            <div id="aiHelp" class="ai-help" hidden
+                 data-url="{{ url_for('ai_explain') }}" data-lang="{{ lang_code }}"
+                 data-kind="lesson" data-item="{{ lesson.id }}" data-task-num="{{ task_num }}"></div>
+            {% endif %}
 
                 {% if lesson.test %}
                 <div class="card mt-4">
@@ -329,6 +334,9 @@
             output.innerHTML = html;
 
             // прогресс подсказок: с 3-й ошибки — лампочка, с 4-й — решение
+            if (window.CodigoAI) {
+                if (data.success) { CodigoAI.hide(); } else { CodigoAI.offer(); }
+            }
             if (data.success) {
                 document.getElementById('hintBox').style.display = 'none';
                 document.getElementById('solutionBox').style.display = 'none';

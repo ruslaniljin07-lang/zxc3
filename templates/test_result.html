@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% block title %}Разбор теста — {{ lang_info.name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <span class="kicker">{{ lang_info.icon }} Входной тест · {{ lang_info.name }}</span>
+    <h1>Результат: {{ score }} из {{ total }}</h1>
+    <p>Рекомендуемый уровень: <strong>{{ level_name }}</strong>.
+       {% if mistakes %}Ниже разбор: где ошибка и какой ответ правильный.
+       {% else %}Все ответы верные — отличная работа!{% endif %}</p>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-body p-4">
+                <div class="review-summary">
+                    <div class="review-score">
+                        <span class="review-score-num">{{ percent }}%</span>
+                        <span class="review-score-lbl">правильных ответов</span>
+                    </div>
+                    <div class="review-bar" role="img"
+                         aria-label="Правильно {{ score }} из {{ total }}">
+                        <span style="width: {{ percent }}%"></span>
+                    </div>
+                    <div class="review-pills">
+                        <span class="pill done"><i class="bi bi-check-lg"></i> Верно: {{ score }}</span>
+                        {% set wrong_count = mistakes|selectattr('status', 'equalto', 'wrong')|list|length %}
+                        {% set skipped_count = mistakes|length - wrong_count %}
+                        {% if wrong_count %}<span class="pill bad"><i class="bi bi-x-lg"></i> Ошибок: {{ wrong_count }}</span>{% endif %}
+                        {% if skipped_count %}<span class="pill wip"><i class="bi bi-dash-lg"></i> Без ответа: {{ skipped_count }}</span>{% endif %}
+                        {% if xp_gained %}
+                            <span class="xp-chip">+{{ xp_gained }} XP</span>
+                        {% elif best_before %}
+                            <span class="pill idle" title="XP начисляется только за улучшение лучшего результата">XP не начислен: лучший результат был {{ best_before }} из {{ total }}</span>
+                        {% endif %}
+                    </div>
+                    {% if mistakes %}
+                    <p class="review-jump mb-0">
+                        Ошибки в вопросах:
+                        {% for item in mistakes %}<a href="#q{{ item.num }}">№{{ item.num }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% for item in items %}
+        <div class="card mb-3 review-q review-{{ item.status }}" id="q{{ item.num }}">
+            <div class="card-body p-4">
+                <div class="review-q-head">
+                    <h5 class="mb-0">{{ item.num }}. {{ item.question }}</h5>
+                    {% if item.status == 'right' %}
+                        <span class="pill done"><i class="bi bi-check-lg"></i> Верно</span>
+                    {% elif item.status == 'wrong' %}
+                        <span class="pill bad"><i class="bi bi-x-lg"></i> Ошибка</span>
+                    {% else %}
+                        <span class="pill wip"><i class="bi bi-dash-lg"></i> Нет ответа</span>
+                    {% endif %}
+                </div>
+                <ul class="review-options">
+                    {% for option in item.options %}
+                        {% set is_correct = loop.index0 == item.correct %}
+                        {% set is_choice = loop.index0 == item.choice %}
+                        <li class="review-opt{% if is_correct %} is-correct{% elif is_choice %} is-wrong{% endif %}">
+                            <span class="review-mark" aria-hidden="true">{% if is_correct %}✓{% elif is_choice %}✗{% endif %}</span>
+                            <span class="review-text">{{ option }}</span>
+                            {% if is_choice and is_correct %}
+                                <span class="review-tag">твой ответ — верно</span>
+                            {% elif is_choice %}
+                                <span class="review-tag">твой ответ</span>
+                            {% elif is_correct %}
+                                <span class="review-tag">правильный ответ</span>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if item.explain and item.status != 'right' %}
+                    <p class="review-explain mb-0"><i class="bi bi-lightbulb"></i> {{ item.explain }}</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+
+        <div class="d-flex flex-wrap gap-2 mb-5 review-actions">
+            <a href="{{ url_for('language_course', lang_code=lang_code) }}" class="btn btn-success btn-lg flex-grow-1">
+                Перейти к курсу
+            </a>
+            <a href="{{ url_for('test', lang_code=lang_code) }}" class="btn btn-ghost btn-lg">
+                Пройти ещё раз
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

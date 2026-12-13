@@ -28,7 +28,7 @@ ENV_WHITELIST = (
     'TEMP', 'TMP', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE',
     'OS', 'LANG', 'LC_ALL', 'HOME', 'APPDATA', 'LOCALAPPDATA',
     'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'JAVA_HOME',
-    'GOROOT', 'GOPATH', 'DOTNET_ROOT',
+    'GOROOT', 'GOPATH', 'DOTNET_ROOT', 'RUSTUP_HOME', 'CARGO_HOME',
 )
 # Что точно не должно попадать в окружение (доп. страховка)
 ENV_BLOCKLIST = (
@@ -53,6 +53,12 @@ def safe_env(workdir, extra=None):
         env['PATH'] = os.path.dirname(sys.executable)
     env['PYTHONIOENCODING'] = 'utf-8'
     env['PYTHONDONTWRITEBYTECODE'] = '1'
+    # HOME подменяется на рабочую папку, поэтому rustup/cargo не нашли бы
+    # свои тулчейны (Linux/macOS): указываем их настоящее расположение.
+    real_home = os.path.expanduser('~')
+    for var, sub in (('RUSTUP_HOME', '.rustup'), ('CARGO_HOME', '.cargo')):
+        if var not in env and os.path.isdir(os.path.join(real_home, sub)):
+            env[var] = os.path.join(real_home, sub)
     env['HOME'] = workdir
     env['TEMP'] = workdir
     env['TMP'] = workdir
@@ -186,8 +192,11 @@ def kill_tree(pid):
             subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)],
                            capture_output=True, timeout=10)
         else:
-            subprocess.run(['pkill', '-9', '-P', str(pid)],
-                           capture_output=True, timeout=10)
+            # процесс запущен в своей группе (start_new_session) —
+            # убиваем всю группу сразу, вместе с внуками
+            import signal
+
+            os.killpg(os.getpgid(pid), signal.SIGKILL)
     except Exception:
         pass
     try:
@@ -196,6 +205,37 @@ def kill_tree(pid):
         os.kill(pid, signal.SIGKILL)
     except Exception:
         pass
+
+
+# --- лимиты на Linux/macOS -------------------------------------------------
+# На Windows лимиты ставит Job Object, на POSIX — setrlimit в дочернем
+# процессе перед запуском. Без этого `'a' * 10**10` съедал всю память сервера.
+# Ограничивается RLIMIT_DATA (реально выделяемая память), а не RLIMIT_AS:
+# JVM, Go и WebAssembly в Node резервируют гигабайты адресов без PROT_*,
+# и лимит на адресное пространство ломал бы их. Запас ×2 — на компиляторы.
+MEMORY_FACTOR = 2
+MAX_FILE_BYTES = 50 * 1024 * 1024
+
+
+def _posix_limits(memory_mb, cpu_seconds):
+    """Функция для preexec_fn: ставит rlimit в дочернем процессе."""
+    def apply():
+        import resource
+
+        def put(kind, value):
+            try:
+                resource.setrlimit(kind, (value, value))
+            except (ValueError, OSError):
+                pass
+
+        if memory_mb:
+            put(resource.RLIMIT_DATA,
+                memory_mb * MEMORY_FACTOR * 1024 * 1024)
+        if cpu_seconds:
+            put(resource.RLIMIT_CPU, int(cpu_seconds) + 1)
+        put(resource.RLIMIT_FSIZE, MAX_FILE_BYTES)
+        put(resource.RLIMIT_CORE, 0)
+    return apply
 
 
 # --- запуск с ограничениями ----------------------------------------------
@@ -250,10 +290,17 @@ def run_limited(cmd, workdir, timeout, env=None,
     job = None
     try:
         creationflags = CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+        posix_kwargs = {}
+        if os.name != 'nt':
+            posix_kwargs = {
+                'start_new_session': True,
+                'preexec_fn': _posix_limits(memory_mb, cpu_seconds),
+            }
         proc = subprocess.Popen(
             cmd, cwd=workdir, env=env or safe_env(workdir),
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, creationflags=creationflags,
+            **posix_kwargs,
         )
         if use_job:
             job = _create_job(memory_mb, max_processes, cpu_seconds)

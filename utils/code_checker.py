@@ -79,12 +79,16 @@ def _run_java_code(code, timeout=20):
     try:
         with open(src, 'w', encoding='utf-8') as f:
             f.write(code)
-        comp = run_limited([javac, src], workdir, timeout,
+        # Кодировку задаём явно: иначе она зависит от локали системы,
+        # и на сервере без UTF-8-локали кириллица превращалась в «???».
+        comp = run_limited([javac, '-encoding', 'UTF-8', src], workdir, timeout,
                            memory_mb=1536, cpu_seconds=timeout)
         if comp['returncode'] != 0:
             return {'success': False, 'returncode': comp['returncode'],
                     'stdout': '', 'stderr': comp['stderr']}
-        run = run_limited([java, '-cp', workdir, cls], workdir, timeout,
+        run = run_limited([java, '-Dfile.encoding=UTF-8',
+                           '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8',
+                           '-cp', workdir, cls], workdir, timeout,
                           memory_mb=768, cpu_seconds=timeout)
         return {'success': run['returncode'] == 0, 'returncode': run['returncode'],
                 'stdout': run['stdout'], 'stderr': run['stderr']}
