@@ -29,3 +29,7 @@ instance/
 
 # Logs
 *.log
+
+# Вывод проверочных прогонов
+_e2e_all_out.txt
+*.err
