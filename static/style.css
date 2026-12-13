@@ -1259,3 +1259,52 @@ main.container, .footer-shell { position: relative; z-index: 1; }
     .d-flex.justify-content-between .btn { width: 100%; }
     #runBtn, #resetBtn { width: 100%; }
 }
+
+/* ============================================================
+   Разбор входного теста
+   ============================================================ */
+.pill.bad { background: rgba(255,92,110,.16); color: var(--danger); }
+.review-summary { display: grid; gap: .9rem; }
+.review-score { display: flex; align-items: baseline; gap: .6rem; }
+.review-score-num { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+.review-score-lbl { color: var(--faint); }
+.review-bar { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.review-bar span { display: block; height: 100%; background: var(--success); border-radius: 999px; }
+.review-pills { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.review-jump { color: var(--faint); }
+.review-jump a { color: var(--danger); font-weight: 700; text-decoration: none; }
+.review-jump a:hover { text-decoration: underline; }
+
+.review-q { border-left: 4px solid var(--border-2); scroll-margin-top: 90px; }
+.review-q.review-right { border-left-color: var(--success); }
+.review-q.review-wrong { border-left-color: var(--danger); }
+.review-q.review-skipped { border-left-color: var(--warn); }
+.review-q-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; margin-bottom: 1rem; }
+.review-q-head .pill { flex-shrink: 0; }
+
+.review-options { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
+.review-opt {
+    display: flex; align-items: center; gap: .6rem;
+    padding: .55rem .8rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--faint);
+    overflow-wrap: anywhere;
+}
+.review-opt.is-correct { border-color: rgba(47,211,138,.55); background: rgba(47,211,138,.10); color: var(--text); }
+.review-opt.is-wrong { border-color: rgba(255,92,110,.55); background: rgba(255,92,110,.10); color: var(--text); }
+.review-mark { width: 1.1rem; flex-shrink: 0; font-weight: 800; text-align: center; }
+.review-opt.is-correct .review-mark { color: var(--success); }
+.review-opt.is-wrong .review-mark { color: var(--danger); }
+.review-text { flex: 1; }
+.review-tag { font-size: .78rem; font-weight: 700; white-space: nowrap; opacity: .9; }
+.review-opt.is-correct .review-tag { color: var(--success); }
+.review-opt.is-wrong .review-tag { color: var(--danger); }
+.review-explain { margin-top: .9rem; color: var(--faint); }
+.review-explain .bi { color: var(--warn); }
+
+@media (max-width: 576px) {
+    .review-q-head { flex-direction: column; }
+    .review-actions .btn { width: 100%; }
+    .review-tag { white-space: normal; }
+}

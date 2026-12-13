@@ -15,6 +15,8 @@ class User(UserMixin, db.Model):
     streak_count = db.Column(db.Integer, default=0)
     last_login = db.Column(db.DateTime, default=datetime.now)
     current_language = db.Column(db.String(20), default='python')
+    # день последней активности — по нему считается серия «дней подряд»
+    last_active = db.Column(db.Date, nullable=True)
 
 class LanguageProgress(db.Model):
     __tablename__ = 'language_progress'
@@ -35,6 +37,11 @@ class TestResult(db.Model):
     score = db.Column(db.Integer, default=0)
     level = db.Column(db.Integer, default=0)
     timestamp = db.Column(db.DateTime, default=datetime.now)
+    # 'entrance' — входной тест, 'module' — тест модуля
+    # ('' — записи, сделанные до появления этой колонки)
+    kind = db.Column(db.String(20), default='entrance')
+    module_id = db.Column(db.Integer, default=0)
+    total = db.Column(db.Integer, default=0)
 
 class LessonProgress(db.Model):
     __tablename__ = 'lesson_progress'

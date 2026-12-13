@@ -596,3 +596,46 @@ function updateMusicBtn() {
     }, true);
 })();
 
+
+
+// --- Кнопка «Копировать» у примеров кода --------------------------------
+// Обработчик общий (делегирование): inline onclick блокируется CSP.
+(function () {
+    function fallbackCopy(text) {
+        // navigator.clipboard работает только по HTTPS/localhost,
+        // а по адресу в локальной сети (http://192.168...) — нет.
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(area);
+        return ok ? Promise.resolve() : Promise.reject();
+    }
+
+    document.addEventListener('click', function (event) {
+        var btn = event.target.closest && event.target.closest('.btn-copy');
+        if (!btn) return;
+        var block = btn.closest('.code-with-copy');
+        var code = block && block.querySelector('code');
+        if (!code) return;
+        var text = code.innerText || code.textContent;
+        var copy = (navigator.clipboard && window.isSecureContext)
+            ? navigator.clipboard.writeText(text) : fallbackCopy(text);
+        copy.then(function () {
+            btn.textContent = 'Скопировано!';
+            btn.classList.add('copied');
+        }, function () {
+            btn.textContent = 'Не удалось';
+        }).then(function () {
+            setTimeout(function () {
+                btn.textContent = 'Копировать';
+                btn.classList.remove('copied');
+            }, 1500);
+        });
+    });
+})();

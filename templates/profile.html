@@ -107,16 +107,19 @@
                         <thead>
                             <tr>
                                 <th>Дата</th>
+                                <th>Тест</th>
                                 <th>Счёт</th>
-                                <th>Уровень</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for result in test_results %}
                                 <tr>
                                     <td>{{ result.timestamp.strftime('%d.%m.%Y %H:%M') }}</td>
-                                    <td>{{ result.score }} из {{ result.language }}</td>
-                                    <td>Уровень {{ result.level }}</td>
+                                    <td>
+                                        {{ lang_names.get(result.language, result.language) }} ·
+                                        {% if result.kind == 'module' %}модуль {{ result.module_id }}{% elif result.kind == 'entrance' %}входной{% else %}тест{% endif %}
+                                    </td>
+                                    <td>{{ result.score }}{% if result.total %} из {{ result.total }}{% endif %}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>

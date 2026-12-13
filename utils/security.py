@@ -235,7 +235,6 @@ def log_event(event, **fields):
 
 
 # --- заголовки безопасности ----------------------------------------------
-CSP_CDN = 'https://cdn.jsdelivr.net'
 CSP_FONTS = 'https://fonts.gstatic.com'
 CSP_GOOGLE_FONTS = 'https://fonts.googleapis.com'
 
@@ -248,9 +247,11 @@ def build_csp_header(nonce):
     """
     return '; '.join([
         "default-src 'self'",
-        "script-src 'nonce-" + nonce + "' 'strict-dynamic' 'self' " + CSP_CDN,
-        "style-src 'self' 'unsafe-inline' " + CSP_CDN + ' ' + CSP_GOOGLE_FONTS,
-        "font-src 'self' data: " + CSP_FONTS + ' ' + CSP_CDN,
+        # Bootstrap лежит в static/vendor: сторонний CDN не нужен ни для
+        # скриптов, ни для стилей (и сайт не ломается, если CDN недоступен)
+        "script-src 'nonce-" + nonce + "' 'strict-dynamic' 'self'",
+        "style-src 'self' 'unsafe-inline' " + CSP_GOOGLE_FONTS,
+        "font-src 'self' data: " + CSP_FONTS,
         "img-src 'self' data:",
         "connect-src 'self'",
         "form-action 'self'",
