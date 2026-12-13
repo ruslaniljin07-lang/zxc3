@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=26">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=28">
     {% block extra_css %}{% endblock %}
 </head>
 <body>
@@ -118,7 +118,7 @@
 </div>
 
 <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}" nonce="{{ csp_nonce() }}"></script>
-<script src="{{ url_for('static', filename='script.js') }}?v=18" nonce="{{ csp_nonce() }}"></script>
+<script src="{{ url_for('static', filename='script.js') }}?v=19" nonce="{{ csp_nonce() }}"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

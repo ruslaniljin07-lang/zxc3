@@ -29,7 +29,8 @@ from utils.language_manager import (load_language, get_all_languages,
                                     load_tasks, get_task, get_task_progress,
                                     get_sandbox_langs, get_sandbox_example)
 
-from models import (db, User, TestResult, LessonProgress, StreakReward,
+from utils import ai_tutor
+from models import (db, User, TestResult, LessonProgress, StreakReward, AiHintLog,
                     Achievement, UserAchievement, LeaderboardEntry,
                     LanguageProgress, TaskProgress)
 
@@ -82,6 +83,7 @@ def inject_nav():
         'nav_lang': active,
         'nav_lang_info': get_language_info(active),
         'nav_current_language': active,
+        'ai_enabled': bool(app.config.get('AI_ENABLED')),
     }
 
 
@@ -1056,6 +1058,100 @@ def module_test(lang_code, module_id):
                            module=module, questions=questions,
                            test_title=test.get('title', 'Тест модуля'),
                            lang_code=lang_code, lang_info=lang_info)
+
+
+# --- ИИ-наставник -------------------------------------------------------------
+def _ai_task(lang_code, kind, item_id, task_num):
+    """Задача, по которой просят объяснение (из урока или из банка)."""
+    if kind == 'task':
+        return get_task(lang_code, item_id)
+    if kind == 'lesson':
+        lesson_data, _module = get_lesson(lang_code, item_id)
+        tasks = (lesson_data or {}).get('tasks') or []
+        if 1 <= task_num <= len(tasks):
+            return tasks[task_num - 1]
+    return None
+
+
+def _ai_used_today(user):
+    """Сколько платных обращений к модели ученик сделал сегодня."""
+    start = datetime.combine(date.today(), datetime.min.time())
+    return AiHintLog.query.filter(
+        AiHintLog.user_id == user.id,
+        AiHintLog.created_at >= start,
+        AiHintLog.status.in_(('ok', 'leak_blocked', 'refusal')),
+    ).count()
+
+
+@app.route('/ai/explain', methods=['POST'])
+@login_required
+@rate_limit('ai_hint')
+def ai_explain():
+    """Объяснение ошибки в решении ученика (без готового ответа)."""
+    payload = request.get_json(silent=True) or {}
+    lang_code = str(payload.get('lang') or '')
+    kind = str(payload.get('kind') or '')
+    try:
+        item_id = int(payload.get('item_id'))
+        task_num = int(payload.get('task_num') or 1)
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': 'Неверный запрос.'}), 400
+    raw_code = payload.get('code') or ''
+    if not isinstance(raw_code, str) or lang_code not in LANGUAGES or \
+            kind not in ('task', 'lesson'):
+        return jsonify({'success': False, 'error': 'Неверный запрос.'}), 400
+    if len(raw_code) > MAX_CODE_LENGTH:
+        return jsonify({'success': False,
+                        'error': 'Слишком большой код для объяснения.'}), 400
+
+    task = _ai_task(lang_code, kind, item_id, task_num)
+    if not task or not task.get('check'):
+        return jsonify({'success': False, 'error': 'Задача не найдена.'}), 404
+
+    if not app.config.get('AI_ENABLED'):
+        return jsonify({'success': False, 'disabled': True,
+                        'error': 'ИИ-помощник на этом сервере не настроен.'})
+
+    code = clean_code(raw_code)
+    # Проверяем код сами: выводу из браузера доверять нельзя
+    check = check_code(code, task['check'])
+    if check.get('success'):
+        return jsonify({'success': True, 'solved': True,
+                        'explanation': 'Это решение уже проходит проверку — '
+                                       'нажми «Проверить», чтобы его засчитать.'})
+
+    limit = app.config.get('AI_DAILY_LIMIT', 20)
+    if _ai_used_today(current_user) >= limit:
+        return jsonify({'success': False, 'limit': True,
+                        'error': f'На сегодня ИИ-подсказки закончились '
+                                 f'({limit} в день). Возвращайся завтра!'}), 429
+
+    result = ai_tutor.explain_mistake(
+        lang_code, task, code, check,
+        model=app.config.get('AI_MODEL', ai_tutor.DEFAULT_MODEL),
+        effort=app.config.get('AI_EFFORT', 'medium'))
+
+    db.session.add(AiHintLog(
+        user_id=current_user.id, language=lang_code, kind=kind,
+        item_id=item_id, task_num=task_num,
+        status='cached' if result.cached else result.status,
+        model=result.model, input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens, latency_ms=result.latency_ms,
+        request_id=result.request_id))
+    db.session.commit()
+    log_event('ai_explain', status=result.status, lang=lang_code,
+              kind=kind, item=item_id)
+
+    if result.status == 'leak_blocked':
+        hints = task.get('hints') or []
+        fallback = hints[0] if hints else 'Перечитай условие и сравни свой вывод с ожидаемым.'
+        return jsonify({'success': True, 'guarded': True,
+                        'explanation': 'ИИ-ответ скрыт: он почти выдавал готовое '
+                                       'решение. Вот подсказка попроще:\n\n' + fallback})
+    if not result.ok:
+        return jsonify({'success': False, 'error': result.text})
+    return jsonify({'success': True, 'explanation': result.text,
+                    'cached': result.cached})
 
 
 def update_leaderboard(language='python'):

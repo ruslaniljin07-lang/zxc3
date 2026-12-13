@@ -639,3 +639,108 @@ function updateMusicBtn() {
         });
     });
 })();
+
+// --- ИИ-наставник: «Объяснить ошибку» ------------------------------------
+// Блок #aiHelp есть на странице, только если ИИ включён на сервере.
+// Ответ модели выводится через textContent, а не innerHTML, поэтому
+// никакой HTML из ответа не выполнится.
+window.CodigoAI = (function () {
+    function box() { return document.getElementById('aiHelp'); }
+
+    // Текст с ```блоками кода``` и `кодом в строке` -> безопасные DOM-узлы
+    function render(target, text) {
+        target.textContent = '';
+        var parts = String(text).split('```');
+        parts.forEach(function (part, i) {
+            if (i % 2 === 1) {
+                var pre = document.createElement('pre');
+                pre.className = 'ai-code';
+                pre.textContent = part.replace(/^[a-zA-Z+#]*\n/, '').replace(/\n$/, '');
+                target.appendChild(pre);
+                return;
+            }
+            part.split(/\n{2,}/).forEach(function (para) {
+                para = para.trim();
+                if (!para) return;
+                var p = document.createElement('p');
+                para.replace(/\*\*/g, '').split('`').forEach(function (chunk, j) {
+                    if (j % 2 === 1) {
+                        var code = document.createElement('code');
+                        code.textContent = chunk;
+                        p.appendChild(code);
+                    } else {
+                        p.appendChild(document.createTextNode(chunk));
+                    }
+                });
+                target.appendChild(p);
+            });
+        });
+    }
+
+    function hide() {
+        var el = box();
+        if (el) { el.hidden = true; el.textContent = ''; }
+    }
+
+    function offer() {
+        var el = box();
+        if (!el) return;
+        el.hidden = false;
+        el.textContent = '';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-ghost ai-btn';
+        btn.textContent = '🤖 Объяснить ошибку';
+        var note = document.createElement('span');
+        note.className = 'ai-note';
+        note.textContent = 'ИИ подскажет, где ошибка, но не напишет решение за тебя';
+        el.appendChild(btn);
+        el.appendChild(note);
+        btn.addEventListener('click', function () { ask(el, btn); });
+    }
+
+    function ask(el, btn) {
+        var editor = document.getElementById('codeEditor');
+        btn.disabled = true;
+        btn.textContent = '🤖 Думаю…';
+        fetch(el.dataset.url, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                lang: el.dataset.lang,
+                kind: el.dataset.kind,
+                item_id: Number(el.dataset.item),
+                task_num: Number(el.dataset.taskNum || 1),
+                code: editor ? editor.value : ''
+            })
+        })
+        .then(function (r) {
+            var ct = r.headers.get('Content-Type') || '';
+            if (!ct.includes('application/json')) throw new Error('Сессия истекла — обнови страницу.');
+            return r.json();
+        })
+        .then(function (data) {
+            el.textContent = '';
+            var card = document.createElement('div');
+            card.className = 'ai-answer' + (data.success ? '' : ' ai-error');
+            var title = document.createElement('div');
+            title.className = 'ai-title';
+            title.textContent = data.success ? '🤖 Разбор от ИИ-наставника' : '🤖 ИИ-наставник';
+            var body = document.createElement('div');
+            render(body, data.success ? data.explanation : (data.error || 'Не получилось.'));
+            card.appendChild(title);
+            card.appendChild(body);
+            el.appendChild(card);
+        })
+        .catch(function (err) {
+            btn.disabled = false;
+            btn.textContent = '🤖 Объяснить ошибку';
+            var p = document.createElement('p');
+            p.className = 'ai-note';
+            p.textContent = err.message || 'Ошибка сети';
+            el.appendChild(p);
+        });
+    }
+
+    return {offer: offer, hide: hide, render: render};
+})();

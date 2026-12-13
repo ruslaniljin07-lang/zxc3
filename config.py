@@ -102,3 +102,15 @@ class Config:
     DEBUG = env_flag('FLASK_DEBUG', False)
     HOST = os.environ.get('HOST', '127.0.0.1')
     PORT = int(os.environ.get('PORT', '5000'))
+
+    # --- ИИ-наставник ------------------------------------------------------
+    # Включается, когда есть ключ API (ANTHROPIC_API_KEY) или явно AI_ENABLED=1
+    # (например, после `ant auth login`, где ключ хранится в профиле).
+    AI_ENABLED = env_flag(
+        'AI_ENABLED',
+        bool(os.environ.get('ANTHROPIC_API_KEY') or
+             os.environ.get('ANTHROPIC_AUTH_TOKEN')))
+    AI_MODEL = os.environ.get('AI_MODEL', 'claude-opus-5-5')
+    AI_EFFORT = os.environ.get('AI_EFFORT', 'medium')
+    # Сколько объяснений в сутки можно одному ученику (защита бюджета)
+    AI_DAILY_LIMIT = int(os.environ.get('AI_DAILY_LIMIT', '20'))

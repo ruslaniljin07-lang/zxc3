@@ -103,3 +103,23 @@ class LeaderboardEntry(db.Model):
     xp = db.Column(db.Integer)
     last_updated = db.Column(db.DateTime, default=datetime.now)
     user = db.relationship('User', backref='leaderboard_entries', lazy='joined')
+
+
+class AiHintLog(db.Model):
+    """Журнал обращений к ИИ-наставнику: лимиты, расходы и аналитика."""
+    __tablename__ = 'ai_hint_log'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False,
+                        index=True)
+    language = db.Column(db.String(20), nullable=False)
+    kind = db.Column(db.String(20), nullable=False)       # task | lesson
+    item_id = db.Column(db.Integer, nullable=False)
+    task_num = db.Column(db.Integer, default=1)
+    # ok | cached | leak_blocked | refusal | error | not_configured
+    status = db.Column(db.String(20), nullable=False)
+    model = db.Column(db.String(60), default='')
+    input_tokens = db.Column(db.Integer, default=0)
+    output_tokens = db.Column(db.Integer, default=0)
+    latency_ms = db.Column(db.Integer, default=0)
+    request_id = db.Column(db.String(80), default='')
+    created_at = db.Column(db.DateTime, default=datetime.now, index=True)

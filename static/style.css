@@ -1308,3 +1308,24 @@ main.container, .footer-shell { position: relative; z-index: 1; }
     .review-actions .btn { width: 100%; }
     .review-tag { white-space: normal; }
 }
+
+/* ============================================================
+   ИИ-наставник
+   ============================================================ */
+.ai-help { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.ai-help[hidden] { display: none; }
+.ai-note { color: var(--faint); font-size: .88rem; }
+.ai-answer {
+    width: 100%;
+    border: 1px solid rgba(124,92,255,.45);
+    background: linear-gradient(var(--primary-soft), var(--primary-soft)), var(--surface);
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
+    margin-bottom: 1rem;
+}
+.ai-answer.ai-error { border-color: rgba(240,180,41,.5); background: linear-gradient(rgba(240,180,41,.08), rgba(240,180,41,.08)), var(--surface); }
+.ai-title { font-weight: 800; margin-bottom: .5rem; }
+.ai-answer p { margin-bottom: .55rem; line-height: 1.6; }
+.ai-answer p:last-child { margin-bottom: 0; }
+.ai-answer code { font-family: var(--mono); background: var(--surface-3); padding: .05rem .35rem; border-radius: 5px; color: var(--text); }
+.ai-answer .ai-code { font-family: var(--mono); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; white-space: pre-wrap; margin: .5rem 0; }
